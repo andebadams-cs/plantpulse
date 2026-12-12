@@ -1,0 +1,4 @@
+pg8000==1.31.6
+# Must stay below 3: the Lambda runtime's botocore needs python-dateutil<3,
+# and the copy in your zip would override it.
+python-dateutil>=2.9,<3
