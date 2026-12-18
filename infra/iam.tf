@@ -73,4 +73,49 @@ resource "aws_iam_role_policy" "ingest" {
   role   = aws_iam_role.lambda["ingest"].id
   policy = data.aws_iam_policy_document.ingest.json
 }
-# The admin function needs nothing extra: it logs in to Postgres with the master password.
+
+resource "aws_iam_role" "firehose" {
+  name = "${local.name}-firehose"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "firehose.amazonaws.com" }
+      Condition = { StringEquals = { "sts:ExternalId" = local.account_id } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "firehose" {
+  statement {
+    actions   = ["kinesis:DescribeStream", "kinesis:GetShardIterator", "kinesis:GetRecords", "kinesis:ListShards"]
+    resources = [aws_kinesis_stream.telemetry.arn]
+  }
+  statement {
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["kinesis.${local.region}.amazonaws.com"]
+    }
+  }
+  statement {
+    actions = [
+      "s3:AbortMultipartUpload", "s3:GetBucketLocation", "s3:GetObject",
+      "s3:ListBucket", "s3:ListBucketMultipartUploads", "s3:PutObject",
+    ]
+    resources = [aws_s3_bucket.raw.arn, "${aws_s3_bucket.raw.arn}/*"]
+  }
+  statement {
+    actions   = ["logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.firehose.arn}:*"]
+  }
+}
+
+resource "aws_iam_role_policy" "firehose" {
+  name   = "firehose"
+  role   = aws_iam_role.firehose.id
+  policy = data.aws_iam_policy_document.firehose.json
+}

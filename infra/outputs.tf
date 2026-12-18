@@ -39,3 +39,7 @@ output "admin_function_name" {
 output "ingest_event_source_mapping_uuid" {
   value = aws_lambda_event_source_mapping.ingest.uuid
 }
+
+output "raw_bucket" {
+  value = aws_s3_bucket.raw.bucket
+}
